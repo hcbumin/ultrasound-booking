@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>초음파 예약 관리</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231a73e8'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'>초</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="boot" class="boot">불러오는 중…</div>
+
+  <!-- 로그인 -->
+  <div id="login" class="login" hidden>
+    <div class="login-card">
+      <div class="logo">초</div>
+      <h1 class="app-title">초음파 예약 관리</h1>
+      <p id="loginText">병원 직원 전용입니다. 등록된 구글 계정으로 로그인하세요.</p>
+      <button id="btnLogin" class="btn primary lg">Google 계정으로 로그인</button>
+      <button id="btnLogoutDenied" class="btn" hidden>다른 계정으로 로그인</button>
+      <p id="loginMsg" class="err"></p>
+    </div>
+  </div>
+
+  <!-- 앱 -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="logo sm">초</span><span class="app-title">초음파 예약 관리</span></div>
+      <div class="nav">
+        <button class="btn" id="btnToday">오늘</button>
+        <button class="btn icon" id="btnPrev" aria-label="이전">‹</button>
+        <button class="btn icon" id="btnNext" aria-label="다음">›</button>
+        <h1 id="title"></h1>
+      </div>
+      <div class="seg" id="viewSeg">
+        <button data-view="month">월</button>
+        <button data-view="week">주</button>
+        <button data-view="day">일</button>
+      </div>
+      <form id="searchForm" class="search" autocomplete="off">
+        <input id="searchInput" type="search" placeholder="검진자 이름 검색">
+      </form>
+      <div class="tools">
+        <button class="btn" data-view="stats">통계</button>
+        <button class="btn" data-view="settings" id="btnSettings">설정</button>
+        <span class="user" id="userBox"><span id="userName"></span><button class="btn sm" id="btnLogout">로그아웃</button></span>
+      </div>
+    </header>
+    <div id="banner" class="banner" hidden></div>
+    <main id="main"></main>
+    <button id="fab" class="fab" title="예약 추가 (N)">+ 예약 추가</button>
+  </div>
+
+  <!-- 예약 추가/수정 -->
+  <dialog id="resDlg">
+    <form id="resForm" autocomplete="off">
+      <header class="dlg-head">
+        <h2 id="dlgTitle">예약 추가</h2>
+        <button type="button" class="btn icon" data-close aria-label="닫기">×</button>
+      </header>
+      <div class="dlg-body">
+        <div class="grid2">
+          <label>날짜<input type="date" name="date" required></label>
+          <label>시간<input type="time" name="time" list="slotList" step="300"></label>
+          <label class="full">검진자 이름<input name="name" required maxlength="40"></label>
+          <label class="full">검사부위
+            <input name="parts" required maxlength="40" placeholder="예) 홀갑(유) · 상경 · 공단리버">
+          </label>
+          <div class="full chips" id="chips">
+            <button type="button" data-chip="상">상</button>
+            <button type="button" data-chip="하">하</button>
+            <button type="button" data-chip="홀">홀 (상+하)</button>
+            <button type="button" data-chip="갑">갑</button>
+            <button type="button" data-chip="경">경</button>
+            <button type="button" data-chip="(유)" class="yu">유</button>
+            <button type="button" data-chip="공단리버">공단리버</button>
+            <button type="button" data-chip="" class="clear">지우기</button>
+          </div>
+          <div class="full parsed" id="parsed"></div>
+          <label class="full">메모<input name="memo" maxlength="100" placeholder="선택 입력"></label>
+        </div>
+        <div id="impact" class="impact"></div>
+        <div id="dlgMeta" class="meta"></div>
+      </div>
+      <footer class="dlg-foot">
+        <button type="button" class="btn danger" id="btnDelete">완전 삭제</button>
+        <button type="button" class="btn" id="btnCancelRes">예약 취소</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>닫기</button>
+        <button type="submit" class="btn primary" id="btnSave">저장</button>
+      </footer>
+    </form>
+  </dialog>
+  <datalist id="slotList"></datalist>
+
+  <!-- 검색 결과 -->
+  <div id="searchPanel" class="search-panel" hidden></div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

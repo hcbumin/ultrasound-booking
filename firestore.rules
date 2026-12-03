@@ -1,0 +1,58 @@
+rules_version = '2';
+
+// 초음파 예약 관리 — Firestore 보안 규칙
+// Firebase 콘솔 → Firestore Database → 규칙 탭에 이 내용을 붙여넣고 [게시]하세요.
+// 아래 OWNER_EMAIL@gmail.com 을 관리자 본인의 구글 이메일(소문자)로 바꿔야 합니다.
+// (GitHub에 올리는 파일에는 이메일을 넣지 말고, 콘솔에 붙여넣을 때만 바꾸세요.)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function ownerEmail() { return 'OWNER_EMAIL@gmail.com'; }
+
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function isOwner() { return signedIn() && myEmail() == ownerEmail(); }
+    function userPath() { return /databases/$(database)/documents/users/$(myEmail()); }
+    function isMember() {
+      return isOwner() || (signedIn() && exists(userPath()) && get(userPath()).data.active == true);
+    }
+    function isAdmin() {
+      return isOwner() || (isMember() && get(userPath()).data.role == 'admin');
+    }
+    // 저장할 때 "수정한 사람"을 본인 이메일로만 기록할 수 있음
+    function stamped() { return request.resource.data.updatedBy == myEmail(); }
+
+    // 직원 명단 (허용 명단)
+    match /users/{email} {
+      allow read: if isMember() || (signedIn() && email == myEmail());
+      allow write: if isAdmin();
+    }
+
+    // 요일별 한도, 시간대 정원
+    match /settings/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin() && stamped();
+    }
+
+    // 예약
+    match /reservations/{id} {
+      allow read: if isMember();
+      allow create, update: if isMember() && stamped();
+      allow delete: if isAdmin();
+    }
+
+    // 날짜별 한도 변경 / 휴가·마감 메모
+    match /days/{date} {
+      allow read: if isMember();
+      allow write: if isMember() && stamped();
+    }
+
+    // 수정 기록: 추가만 가능, 수정·삭제 불가
+    match /logs/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.byEmail == myEmail();
+      allow update, delete: if false;
+    }
+  }
+}
