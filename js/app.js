@@ -54,12 +54,16 @@ function sumCounts(list) {
 const numOrNull = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
 
 function limitsFor(date, dayDoc) {
-  const w = S.settings.weekday[U.dow(date)] || { total: 0, yu: 0 };
+  // 공휴일은 기본 휴진(한도 0). 날짜별 한도를 직접 입력하면 그 날은 열립니다.
+  const w = U.HOLIDAYS[date] ? { total: 0, yu: 0 } : S.settings.weekday[U.dow(date)] || { total: 0, yu: 0 };
   const d = dayDoc || {};
   const t = numOrNull(d.limitTotal);
   const y = numOrNull(d.limitYu);
   return { total: t ?? w.total, yu: y ?? w.yu, baseTotal: w.total, baseYu: w.yu };
 }
+
+// 휴진일(일요일·공휴일 등 총 한도 0)이면 예약을 받지 않습니다.
+const isClosedDay = (date, dayDoc) => !limitsFor(date, dayDoc).total;
 
 function statusFrom(date, list, dayDoc, opts = {}) {
   const act = list.filter((r) => r.date === date && isActive(r) && r.id !== opts.excludeId);
@@ -81,7 +85,7 @@ function remainText(used, limit) {
   if (!limit) return used ? `한도 0 · ${used}개 초과` : '휴진';
   if (used > limit) return `${used - limit}개 초과`;
   if (used === limit) return '마감';
-  return `남은 ${limit - used}개`;
+  return `여유초음파 ${limit - used}개`;
 }
 
 function slotOf(time) {
@@ -116,11 +120,11 @@ function barHtml(kind, used, limit) {
   let txt;
   if (kind === 't') {
     if (lv === 'off') return '';
-    txt = lv === 'over' ? `초과 ${used}/${limit}` : lv === 'full' ? `마감 ${used}/${limit}` : `총 ${used}/${limit} · 남 ${limit - used}`;
+    txt = lv === 'over' ? `초과 ${used}/${limit}` : lv === 'full' ? `마감 ${used}/${limit}` : `총 ${used}/${limit} · 여유초음파 ${limit - used}`;
   } else {
     txt = !limit
       ? used ? `유방 초과 ${used}/0` : '유방 불가'
-      : lv === 'over' ? `유방초과 ${used}/${limit}` : lv === 'full' ? `유방마감 ${used}/${limit}` : `유 ${used}/${limit} · 남 ${limit - used}`;
+      : lv === 'over' ? `유방초과 ${used}/${limit}` : lv === 'full' ? `유방마감 ${used}/${limit}` : `유 ${used}/${limit} · 여유초음파 ${limit - used}`;
   }
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : used ? 100 : 0;
   return `<div class="bar ${kind} lvl-${lv}" title="${esc(txt)}"><span class="fill" style="width:${pct}%"></span><span class="txt">${esc(txt)}</span></div>`;
@@ -128,7 +132,10 @@ function barHtml(kind, used, limit) {
 
 function barsFor(date) {
   const { used, lim } = dayStatus(date);
-  if (!lim.total && !used.total) return '<div class="closed">휴진</div>';
+  if (!lim.total && !used.total) {
+    const nm = U.holidayName(date);
+    return `<div class="closed">휴진${nm && nm !== '일요일' ? ` · ${esc(nm)}` : ''}</div>`;
+  }
   return barHtml('t', used.total, lim.total) + barHtml('y', used.yu, lim.yu);
 }
 
@@ -358,7 +365,7 @@ function renderStats() {
       </section>
     </div>
     <section class="panel"><h2>일별 집계</h2>
-      <div class="tbl-wrap"><table class="tbl daily"><thead><tr><th>날짜</th><th class="n">명</th>${U.PART_KEYS.map((k) => `<th class="n">${U.PART_LABEL[k]}</th>`).join('')}<th class="n">총</th><th class="n">총 한도</th><th class="n">총 남은</th><th class="n">유 한도</th><th class="n">유 남은</th><th class="n">사용률</th></tr></thead>
+      <div class="tbl-wrap"><table class="tbl daily"><thead><tr><th>날짜</th><th class="n">명</th>${U.PART_KEYS.map((k) => `<th class="n">${U.PART_LABEL[k]}</th>`).join('')}<th class="n">총</th><th class="n">총 한도</th><th class="n">총 여유초음파</th><th class="n">유 한도</th><th class="n">유 여유초음파</th><th class="n">사용률</th></tr></thead>
       <tbody>${body}</tbody>
       <tfoot><tr><td>합계</td><td class="n">${items.length}</td>${U.PART_KEYS.map((k) => `<td class="n">${tot[k]}</td>`).join('')}<td class="n b">${tot.total}</td><td class="n">${cap}</td><td class="n">${cap - tot.total}</td><td class="n">${capYu}</td><td class="n">${capYu - tot.yu}</td><td class="n">${pct(tot.total, cap)}%</td></tr></tfoot>
       </table></div>
@@ -397,7 +404,7 @@ function exportReservations() {
 
 function exportDaily() {
   const ms = U.monthStart(S.cursor);
-  const rows = [['날짜', '요일', '검진자수', '상', '하', '갑', '경', '유', '총', '총 한도', '총 남은', '유 한도', '유 남은', '메모']];
+  const rows = [['날짜', '요일', '검진자수', '상', '하', '갑', '경', '유', '총', '총 한도', '총 여유초음파', '유 한도', '유 여유초음파', '메모']];
   monthRows(ms).forEach((r) => {
     rows.push([r.d, U.WD[U.dow(r.d)], r.people, r.used.sang, r.used.ha, r.used.gap, r.used.gy, r.used.yu, r.used.total,
       r.lim.total, r.lim.total - r.used.total, r.lim.yu, r.lim.yu - r.used.yu, memoLines(S.days[r.d]).join(' / ')]);
@@ -712,6 +719,11 @@ async function updateImpact() {
   const counted = !(dlg.original && !isActive(dlg.original));
   const st = statusFrom(date, src.list, src.dayDoc, { excludeId: dlg.id, add: counted ? c : null });
   const lines = [];
+  if (counted && !st.lim.total) {
+    const nm = U.holidayName(date);
+    $('#impact').innerHTML = `<div class="imp lvl-over"><b>${U.fmtMD(date)}</b>은(는) 휴진일${nm ? `(${esc(nm)})` : ''}입니다. 예약할 수 없습니다.</div>${memoLines(src.dayDoc).map((t) => `<div class="memo">${esc(t)}</div>`).join('')}`;
+    return;
+  }
   const lvT = level(st.used.total, st.lim.total);
   const lvY = level(st.used.yu, st.lim.yu);
   const prefix = counted ? '저장 후' : '현재';
@@ -757,6 +769,10 @@ async function saveDialog(e) {
   const counted = !(dlg.original && !isActive(dlg.original));
   if (counted) {
     const src = await sourceFor(data.date);
+    if (isClosedDay(data.date, src.dayDoc)) {
+      const nm = U.holidayName(data.date);
+      return toast(`${U.fmtMD(data.date)}은(는) 휴진일${nm ? `(${nm})` : ''}이라 예약할 수 없습니다`, 'err');
+    }
     const st = statusFrom(data.date, src.list, src.dayDoc, { excludeId: dlg.id, add: data.counts });
     const warns = [];
     if (st.used.total > st.lim.total) warns.push(`· 총 한도 ${st.lim.total}개를 ${st.used.total - st.lim.total}개 초과합니다`);
