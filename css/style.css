@@ -233,6 +233,9 @@ main { padding: 14px 16px 90px; max-width: 1700px; margin: 0 auto; }
 }
 .form input:focus, .form textarea:focus, .grid2 input:focus { outline: 2px solid #c6dafc; border-color: var(--primary); }
 .form .full, .grid2 .full { grid-column: 1 / -1; }
+.tmfield { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 700; min-width: 0; }
+.tmsel { display: flex; align-items: center; gap: 4px; font-weight: 400; font-size: 13px; }
+.tmsel select { padding: 8px 6px; min-width: 0; flex: 1; }
 .form > label, .grid2 > label { min-width: 0; }
 .form > label > input, .form > label > textarea, .grid2 > label > input { width: 100%; min-width: 0; }
 .form.inline > label > input { width: auto; }
