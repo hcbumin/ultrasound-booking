@@ -51,7 +51,8 @@ function sumCounts(list) {
   return c;
 }
 
-const numOrNull = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
+const MAX_PARTS = 5; // 한 사람당 최대 검사 부위(초음파 개수)
+const numOrNull =(v) => (v === null || v === undefined || v === '' ? null : Number(v));
 
 function limitsFor(date, dayDoc) {
   // 공휴일은 기본 휴진(한도 0). 날짜별 한도를 직접 입력하면 그 날은 열립니다.
@@ -263,7 +264,6 @@ function renderDay() {
         <tbody>${tr || '<tr><td colspan="7" class="empty">예약이 없습니다</td></tr>'}</tbody></table></div>
       </section>
       <aside class="side noprint">
-        <section class="panel"><h2>시간대별 정원</h2>${slotsHtml(slotUsageFrom(S.res, d))}</section>
         <section class="panel"><h2>이날 설정</h2>
           <form id="dayForm" class="form" data-key="day-${d}">
             <label>총 한도<input type="number" min="0" name="limitTotal" value="${esc(dayDoc.limitTotal ?? '')}" placeholder="기본 ${lim.baseTotal}"></label>
@@ -417,7 +417,7 @@ function exportDaily() {
  * ================================================================= */
 function renderSettings() {
   if (!S.user.admin) return '<div class="panel"><p>설정은 관리자만 볼 수 있습니다.</p></div>';
-  const tabs = [['limits', '한도·시간대'], ['users', '직원'], ['logs', '수정 기록']];
+  const tabs = [['limits', '한도'], ['users', '직원'], ['logs', '수정 기록']];
   if (store.mode === 'demo') tabs.push(['demo', '데모 데이터']);
   let body = '';
   if (S.settingsTab === 'limits') body = settingsLimits();
@@ -441,12 +441,6 @@ function settingsLimits() {
         ${U.WD.map((d, i) => `<tr><td class="d${i}">${d}</td><td><input type="number" min="0" name="t${i}" value="${w[i].total}"></td><td><input type="number" min="0" name="y${i}" value="${w[i].yu}"></td></tr>`).join('')}
         </tbody></table>
         <p class="muted small">특정 날짜만 다르게 하려면 일간 보기의 "이날 설정"에서 바꾸세요.</p>
-      </section>
-      <section><h2>시간대별 정원</h2>
-        <table class="tbl compact"><thead><tr><th>시작 시각</th><th>정원 (초음파 개수)</th><th></th></tr></thead>
-        <tbody id="slotBody">${S.settings.slots.map(slotRow).join('')}</tbody></table>
-        <button type="button" class="btn sm" id="btnAddSlot">+ 시간대 추가</button>
-        <p class="muted small">예약 시간이 속한 시간대(다음 시간대 시작 전까지)로 집계됩니다. 정원을 비우면 제한 없이 개수만 표시합니다.</p>
       </section>
     </div>
     <div class="row-end"><button class="btn primary">설정 저장</button></div>
@@ -729,12 +723,7 @@ async function updateImpact() {
   const prefix = counted ? '저장 후' : '현재';
   lines.push(`<div class="imp lvl-${lvT}"><b>${U.fmtMD(date)}</b> ${prefix} 총 <b>${st.used.total}</b> / ${st.lim.total} · ${remainText(st.used.total, st.lim.total)}</div>`);
   lines.push(`<div class="imp yu lvl-${lvY}">유방 <b>${st.used.yu}</b> / ${st.lim.yu} · ${st.lim.yu || st.used.yu ? remainText(st.used.yu, st.lim.yu) : '불가'}</div>`);
-  const sl = slotOf(f.time.value);
-  if (sl) {
-    const su = slotUsageFrom(src.list, date, dlg.id);
-    const u = (su.map.get(sl.time) || 0) + (counted ? c.total : 0);
-    lines.push(`<div class="imp lvl-${sl.cap ? level(u, sl.cap) : 'ok'}">${sl.time} 시간대 <b>${u}</b>${sl.cap ? ` / ${sl.cap} · ${remainText(u, sl.cap)}` : ''}</div>`);
-  }
+  if (c.total > MAX_PARTS) lines.push(`<div class="imp lvl-over">한 사람당 최대 ${MAX_PARTS}부위까지 검사할 수 있습니다 (현재 ${c.total}개)</div>`);
   const nm = f.name.value.trim();
   if (nm) {
     const dup = src.list.filter((r) => r.date === date && r.id !== dlg.id && isActive(r) && r.name.trim() === nm);
@@ -765,6 +754,7 @@ async function saveDialog(e) {
   if (!U.isYmd(data.date) || !data.name || !data.parts) return toast('날짜, 검진자 이름, 검사부위를 입력하세요', 'err');
   data.counts = U.countParts(data.parts);
   if (!data.counts.total) return toast('검사부위를 약어로 입력하세요. 예) 홀갑(유)', 'err');
+  if (data.counts.total > MAX_PARTS) return toast(`한 사람당 최대 ${MAX_PARTS}부위까지 검사할 수 있습니다 (현재 ${data.counts.total}개)`, 'err');
 
   const counted = !(dlg.original && !isActive(dlg.original));
   if (counted) {
@@ -777,11 +767,6 @@ async function saveDialog(e) {
     const warns = [];
     if (st.used.total > st.lim.total) warns.push(`· 총 한도 ${st.lim.total}개를 ${st.used.total - st.lim.total}개 초과합니다`);
     if (data.counts.yu && st.used.yu > st.lim.yu) warns.push(`· 유방 한도 ${st.lim.yu}개를 ${st.used.yu - st.lim.yu}개 초과합니다`);
-    const sl = slotOf(data.time);
-    if (sl && sl.cap) {
-      const u = (slotUsageFrom(src.list, data.date, dlg.id).map.get(sl.time) || 0) + data.counts.total;
-      if (u > sl.cap) warns.push(`· ${sl.time} 시간대 정원 ${sl.cap}개를 ${u - sl.cap}개 초과합니다`);
-    }
     if (warns.length && !confirm(`${U.fmtMD(data.date)} 한도 초과\n\n${warns.join('\n')}\n\n그래도 저장할까요?`)) return;
   }
 
@@ -866,12 +851,10 @@ async function saveLimits(form) {
     total: Math.max(0, Math.floor(Number(form['t' + i].value) || 0)),
     yu: Math.max(0, Math.floor(Number(form['y' + i].value) || 0)),
   }));
-  const slots = $$('.slot-row', form)
-    .map((tr) => ({ time: $('.slot-time', tr).value, cap: $('.slot-cap', tr).value }))
-    .filter((s) => s.time);
+  const slots = S.settings.slots; // 시간대 정원은 쓰지 않음 (예약 시간 입력 추천 목록만 유지)
   const norm = U.normalizeSettings({ weekday, slots });
   try {
-    await store.saveSettings(norm, { action: '설정', detail: `요일별 한도: ${norm.weekday.map((w, i) => `${U.WD[i]} ${w.total}/${w.yu}`).join(', ')} · 시간대 ${norm.slots.length}개` });
+    await store.saveSettings(norm, { action: '설정', detail: `요일별 한도: ${norm.weekday.map((w, i) => `${U.WD[i]} ${w.total}/${w.yu}`).join(', ')}` });
     delete form.dataset.dirty;
     toast('설정을 저장했습니다');
     render(true);
