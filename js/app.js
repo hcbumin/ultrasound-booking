@@ -652,6 +652,38 @@ async function sourceFor(date) {
   return dlg.cache[date];
 }
 
+// 시간 선택: 오전/오후 · 시 · 분(10분 단위). 기본은 오전. 값은 숨은 칸(name="time")에 "HH:MM"으로 저장
+function readTimeSel() {
+  const h = $('#tmH').value;
+  if (!h) return '';
+  let hh = Number(h) % 12;
+  if ($('#tmAp').value === 'pm') hh += 12;
+  return `${U.pad(hh)}:${$('#tmM').value}`;
+}
+function setTimeSel(t) {
+  const f = $('#resForm');
+  const m = /^(\d{2}):(\d{2})$/.exec(t || '');
+  if (!m) {
+    $('#tmAp').value = 'am'; $('#tmH').value = ''; $('#tmM').value = '00';
+    f.time.value = '';
+    return;
+  }
+  const H = Number(m[1]);
+  $('#tmAp').value = H >= 12 ? 'pm' : 'am';
+  $('#tmH').value = String(H % 12 || 12);
+  const mm = Math.round(Number(m[2]) / 10) * 10;
+  const mmStr = U.pad(mm >= 60 ? 50 : mm);
+  const opt = [...$('#tmM').options].some((o) => o.value === mmStr);
+  $('#tmM').value = opt ? mmStr : '00';
+  f.time.value = t;
+}
+document.addEventListener('change', (e) => {
+  if (!e.target.matches || !e.target.matches('#tmAp, #tmH, #tmM')) return;
+  const f = $('#resForm');
+  f.time.value = readTimeSel();
+  f.time.dispatchEvent(new Event('input', { bubbles: true }));
+});
+
 function openDialog(id, date) {
   const f = $('#resForm');
   f.reset();
@@ -659,7 +691,7 @@ function openDialog(id, date) {
   if (id && !r) return toast('예약을 찾을 수 없습니다', 'err');
   dlg = { id: id || null, original: r ? { ...r } : null, cache: null };
   f.date.value = r ? r.date : date || S.cursor;
-  f.time.value = r ? r.time || '' : '';
+  setTimeSel(r ? r.time || '' : '');
   f.name.value = r ? r.name : '';
   f.parts.value = r ? r.parts : '';
   f.memo.value = r ? r.memo || '' : '';
