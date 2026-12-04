@@ -179,7 +179,7 @@ function renderMonth() {
     h += `<div class="cell d${i % 7}${d.slice(0, 7) !== mk ? ' other' : ''}${d === today ? ' today' : ''}" data-date="${d}">
       <div class="cell-top"><button class="dnum" data-goto="${d}" title="${U.fmtLong(d)} 일간 보기">${dd === 1 ? `${Number(d.slice(5, 7))}월 ` : ''}${dd}</button>
       <button class="add" data-add="${d}" title="이 날짜에 예약 추가">+</button></div>
-      ${barsFor(d)}${memoHtml(d)}
+      ${memoHtml(d)}${barsFor(d)}
       <ul class="items">${list.slice(0, MAX).map(itemHtml).join('')}</ul>
       ${list.length > MAX ? `<button class="more" data-goto="${d}">+${list.length - MAX}건 더보기</button>` : ''}
     </div>`;
@@ -201,7 +201,7 @@ function renderWeek() {
     h += `<section class="wcol d${i}${d === today ? ' today' : ''}" data-date="${d}">
       <header><button class="wdate" data-goto="${d}"><span>${U.WD[i]}</span><b>${Number(d.slice(8))}</b></button>
       <button class="add" data-add="${d}" title="예약 추가">+</button></header>
-      ${barsFor(d)}${memoHtml(d)}
+      ${memoHtml(d)}${barsFor(d)}
       <div class="ppl">${list.length}명${st.used.total ? ` · ${U.partsSummary(st.used)}` : ''}</div>
       <ul class="items wide">${list.map(itemHtml).join('') || '<li class="empty">예약 없음</li>'}</ul>
     </section>`;
